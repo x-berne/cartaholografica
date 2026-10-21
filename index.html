@@ -18,20 +18,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #1a1a1a;
+      background-color: #ffffff;
     }
 
     .your-element {
       position: relative;
-      overflow: hidden;
       width: fit-content;
       height: fit-content;
       padding: 10px;
       background: #ffffff;
       border: 2px solid #ffffff;
       border-radius: 16px;
-      box-shadow: 0 0px 0px rgba(0, 0, 0, 0.0);
+      box-shadow: var(--shadow-x, 0px) var(--shadow-y, 0px) var(--shadow-blur, 0px) rgba(0, 0, 0, var(--shadow-alpha, 0));
       transform-style: preserve-3d;
+      transition: box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .border-holo {
@@ -57,7 +57,7 @@
       position: relative;
       z-index: 1;
       border-radius: 8px;
-      overflow: hidden;
+      transform-style: preserve-3d;
     }
 
     .card-image img {
@@ -66,6 +66,7 @@
       max-height: 85vh;
       width: auto;
       height: auto;
+      border-radius: 8px;
     }
 
     .card-text {
@@ -83,6 +84,7 @@
       overflow: hidden;
       pointer-events: none;
       z-index: 2;
+      transform: translateZ(20px);
     }
 
     .card-bar {
@@ -138,6 +140,23 @@
       filter: brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise);
       opacity: 0.05;
     }
+
+    .glare {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(
+        circle at var(--glare-x, 50%) var(--glare-y, 50%),
+        rgba(255, 255, 255, 0.8) 0%,
+        rgba(255, 255, 255, 0.25) 35%,
+        transparent 70%
+      );
+      mix-blend-mode: overlay;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
   </style>
 </head>
 <body>
@@ -158,6 +177,7 @@
       <span>FEDE</span>
     </div>
     <div class="holo"></div>
+    <div class="glare"></div>
   </div>
 </div>
 
@@ -168,10 +188,12 @@
   const borderHolo = document.querySelector(".border-holo");
   const barHolo = document.querySelector(".bar-holo");
   const holo = document.querySelector(".holo");
+  const glare = document.querySelector(".glare");
   let isHovering = false;
 
   card.addEventListener("mouseenter", () => {
     isHovering = true;
+    card.style.transition = "box-shadow 0.1s ease-out";
     card.animate(
       { scale: 1.05 },
       { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
@@ -180,6 +202,12 @@
 
   card.addEventListener("mouseleave", () => {
     isHovering = false;
+    glare.style.opacity = 0;
+    card.style.transition = "box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1)";
+    card.style.setProperty("--shadow-x", "0px");
+    card.style.setProperty("--shadow-y", "0px");
+    card.style.setProperty("--shadow-blur", "0px");
+    card.style.setProperty("--shadow-alpha", "0");
     card.animate(
       { scale: 1 },
       { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
@@ -194,6 +222,16 @@
     const radialOpacity = Math.min(1, Math.hypot(dx, dy));
     const holoAngle = 115 + dx * 180;
     const borderOpacity = Math.max(0, (radialOpacity - 0.15) / 0.85) * 0.5;
+
+    const shadowX = -dx * 28;
+    const shadowY = -dy * 28 + 14;
+    const shadowBlur = 25 + radialOpacity * 20;
+    const shadowAlpha = 0.22 + radialOpacity * 0.18;
+
+    card.style.setProperty("--shadow-x", `${shadowX}px`);
+    card.style.setProperty("--shadow-y", `${shadowY}px`);
+    card.style.setProperty("--shadow-blur", `${shadowBlur}px`);
+    card.style.setProperty("--shadow-alpha", shadowAlpha);
 
     borderHolo.style.setProperty("--holo-angle", `${holoAngle}deg`);
     borderHolo.style.backgroundPosition = `${percentageX}% ${percentageY}%`;
@@ -210,6 +248,10 @@
     holo.style.backgroundPosition = `50% 50%, ${100 - percentageX}% ${100 - percentageY}%`;
     holo.style.filter = `brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise) hue-rotate(${angle}deg)`;
     holo.style.opacity = 0.05 + radialOpacity * 0.1;
+
+    glare.style.setProperty("--glare-x", `${percentageX}%`);
+    glare.style.setProperty("--glare-y", `${percentageY}%`);
+    glare.style.opacity = 0.15 + radialOpacity * 0.65;
   });
 </script>
 </body>
