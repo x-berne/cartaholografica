@@ -67,9 +67,7 @@
 
     .card-image img {
       display: block;
-      max-width: 85vw;
-      max-height: 85vh;
-      width: auto;
+      width: min(380px, 75vw);
       height: auto;
       border-radius: 8px;
       pointer-events: none;
@@ -179,7 +177,7 @@
   <div class="border-holo"></div>
   <div class="card-image">
     <img src="kurt.jpg" alt="Kurt" draggable="false">
-    <div class="card-text">
+    <div class="card-text" hidden>
       <div class="card-bar"><div class="bar-holo"></div></div>
       <span>FEDE</span>
     </div>
