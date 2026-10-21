@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@100..900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --hex-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='56' viewBox='0 0 32 56'%3E%3Cpath d='M16 18.66L16 0L32 9.33L32 28ZM0 46.66L0 28L16 37.33L16 56Z' fill='rgba(255,255,255,0.28)'/%3E%3Cpath d='M16 18.66L0 28L0 9.33L16 0ZM32 46.66L16 56L16 37.33L32 28Z' fill='rgba(255,255,255,0.18)'/%3E%3Cpath d='M16 18.66L32 28L16 37.33L0 28ZM0 46.66L16 56L0 56ZM0 0L16 0L0 9.33ZM32 46.66L32 56L16 56ZM32 0L32 9.33L16 0Z' fill='rgba(255,255,255,0.10)'/%3E%3Cpath d='M16 0L32 9.33L32 28L16 37.33L0 28L0 9.33ZM16 37.33L16 56' fill='none' stroke='rgba(255,255,255,0.28)' stroke-width='1.5'/%3E%3C/svg%3E");
+      --hex-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='56' viewBox='0 0 32 56'%3E%3Cpath d='M16 18.66L16 0L32 9.33L32 28ZM0 46.66L0 28L16 37.33L16 56Z' fill='rgba(255,255,255,0.35)'/%3E%3Cpath d='M16 18.66L0 28L0 9.33L16 0ZM32 46.66L16 56L16 37.33L32 28Z' fill='rgba(255,255,255,0.25)'/%3E%3Cpath d='M16 18.66L32 28L16 37.33L0 28ZM0 46.66L16 56L0 56ZM0 0L16 0L0 9.33ZM32 46.66L32 56L16 56ZM32 0L32 9.33L16 0Z' fill='rgba(255,255,255,0.15)'/%3E%3Cpath d='M16 0L32 9.33L32 28L16 37.33L0 28L0 9.33ZM16 37.33L16 56' fill='none' stroke='rgba(255,255,255,0.35)' stroke-width='1.5'/%3E%3C/svg%3E");
     }
 
     body {
@@ -143,7 +143,7 @@
       background-blend-mode: difference;
       mix-blend-mode: plus-lighter;
       filter: brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise);
-      opacity: 0.05;
+      opacity: 0.1;
     }
 
     .glare {
@@ -176,7 +176,7 @@
 <div class="your-element" data-tilt data-tilt-reset="false" data-tilt-gyroscope="false">
   <div class="border-holo"></div>
   <div class="card-image">
-    <img src="kurt.jpg" alt="Kurt" draggable="false">
+    <img src="img.jpg" alt="Kurt" draggable="false">
     <div class="card-text" hidden>
       <div class="card-bar"><div class="bar-holo"></div></div>
       <span>FEDE</span>
@@ -295,7 +295,7 @@
     holo.style.setProperty("--holo-angle", `${holoAngle}deg`);
     holo.style.backgroundPosition = `50% 50%, ${100 - percentageX}% ${100 - percentageY}%`;
     holo.style.filter = `brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise) hue-rotate(${angle}deg)`;
-    holo.style.opacity = 0.05 + radialOpacity * 0.1;
+    holo.style.opacity = 0.05 + radialOpacity * 0.2;
 
     glare.style.setProperty("--glare-x", `${percentageX}%`);
     glare.style.setProperty("--glare-y", `${percentageY}%`);
