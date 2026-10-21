@@ -414,7 +414,7 @@ class VanillaTilt {
       "mouse-event-element": null,
       reset: true,
       "reset-to-start": true,
-      gyroscope: true,
+      gyroscope: false,
       gyroscopeMinAngleX: -45,
       gyroscopeMaxAngleX: 45,
       gyroscopeMinAngleY: -45,
