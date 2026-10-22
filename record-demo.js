@@ -4,7 +4,7 @@ const path = require("path");
 const os = require("os");
 const { pathToFileURL } = require("url");
 
-const FPS = 60;
+const FPS = 15;
 const DURATION_SECONDS = 10;
 const TOTAL_FRAMES = FPS * DURATION_SECONDS;
 // 540x960 con deviceScaleFactor 2 genera un video final de 1080x1920 (9:16 Full HD)
@@ -250,52 +250,53 @@ async function main() {
             };
             const lerp = (a, b, t) => a + (b - a) * t;
 
-            // 1. Entrada general en disolución (opacity: 0.0 -> 1.0)
-            const opacity = smoothstep(0.0, 0.09, p);
+            // 1. Entrada rápida en disolución
+            const opacity = smoothstep(0.0, 0.03, p);
             card.style.opacity = String(opacity);
 
-            // 2. Cámara virtual por escenas:
-            // - Escena 1 (0.00 -> 0.32): Zoom 500% en Arriba-Centro (focusY = -0.26)
-            // - Transición (0.30 -> 0.42): Paneo suave hacia Abajo-Centro (focusY = +0.26)
-            // - Escena 2 (0.42 -> 0.64): Zoom 500% en Abajo-Centro (focusY = +0.26)
-            // - Escena 3 (0.62 -> 1.00): Zoom Out a cuerpo entero (scale 1.05 -> 1.0, focusY = 0)
-            const pan1to2 = smootherstep(0.30, 0.42, p);
-            const zoomOut = smootherstep(0.62, 0.78, p);
-            const settleEnd = smootherstep(0.90, 0.99, p);
+            let zoom = 3.5;
+            let focusX = 0;
+            let focusY = 0;
+            let normX = 0.5;
+            let normY = 0.5;
+            let settleEnd = 0;
 
-            const focusX = 0;
-            const focusYZoomed = lerp(-0.26, 0.26, pan1to2);
-            const focusY = lerp(focusYZoomed, 0, zoomOut);
+            if (p < 0.33) {
+              // Escena 1 (0% -> 33%): Zoom 350%, parte superior, paneo suave continuo a la derecha
+              const t1 = p / 0.33;
+              const s1 = 0.15 * t1 + 0.85 * smoothstep(0.0, 1.0, t1);
+              zoom = 3.5;
+              focusY = lerp(-0.28, -0.20, s1);
+              focusX = lerp(-0.10, 0.28, s1);
 
-            const activeScale = lerp(1.05, 1.0, settleEnd);
-            const zoom = lerp(5.0, activeScale, zoomOut);
+              normX = lerp(0.30, 0.75, s1);
+              normY = lerp(0.15, 0.35, s1);
+            } else if (p < 0.66) {
+              // Corte a Escena 2 (33% -> 66%): Zoom 350%, parte inferior, paneo suave continuo a la izquierda hacia la mariposa
+              const t2 = (p - 0.33) / 0.33;
+              const s2 = 0.15 * t2 + 0.85 * smoothstep(0.0, 1.0, t2);
+              zoom = 3.5;
+              focusY = lerp(0.22, 0.30, s2);
+              focusX = lerp(0.20, -0.26, s2);
 
-            const panX = -focusX * base.width * zoom;
-            const panY = -focusY * base.height * zoom;
+              normX = lerp(0.70, 0.25, s2);
+              normY = lerp(0.65, 0.85, s2);
+            } else {
+              // Corte a Escena 3 (66% -> 100%): Zoom out desde 350% a 100% (tamaño base)
+              const t3 = (p - 0.66) / 0.34;
+              const zoomOut = smootherstep(0.0, 0.75, t3);
+              settleEnd = smootherstep(0.80, 0.98, t3);
 
-            // 3. Barridos diagonales de inclinación por escena (coordenadas normalizadas [0, 1])
-            // Escena 1: Barrido diagonal cruzando Arriba-Centro
-            const s1 = smootherstep(0.01, 0.33, p);
-            const x1 = lerp(0.14, 0.86, s1);
-            const y1 = lerp(0.10, 0.44, s1);
+              zoom = lerp(3.5, 1.0, zoomOut);
+              focusX = 0;
+              focusY = 0;
 
-            // Escena 2: Barrido diagonal inverso cruzando Abajo-Centro
-            const s2 = smootherstep(0.35, 0.65, p);
-            const x2 = lerp(0.86, 0.14, s2);
-            const y2 = lerp(0.56, 0.90, s2);
-
-            // Escena 3: Barrido diagonal limpio de cuerpo entero y regreso al centro
-            const s3 = smootherstep(0.66, 0.92, p);
-            const x3Sweep = lerp(0.10, 0.90, s3);
-            const y3Sweep = lerp(0.12, 0.88, s3);
-            const x3 = lerp(x3Sweep, 0.5, settleEnd);
-            const y3 = lerp(y3Sweep, 0.5, settleEnd);
-
-            const blend12 = smootherstep(0.31, 0.39, p);
-            const blend23 = smootherstep(0.62, 0.70, p);
-
-            const normX = lerp(lerp(x1, x2, blend12), x3, blend23);
-            const normY = lerp(lerp(y1, y2, blend12), y3, blend23);
+              const s3 = smootherstep(0.0, 0.80, t3);
+              const sweepX = lerp(0.15, 0.85, s3);
+              const sweepY = lerp(0.20, 0.80, s3);
+              normX = lerp(sweepX, 0.5, settleEnd);
+              normY = lerp(sweepY, 0.5, settleEnd);
+            }
 
             vt.event = {
               clientX: base.left + normX * base.width,
@@ -332,7 +333,7 @@ async function main() {
         await new Promise((r) => ffmpeg.stdin.once("drain", r));
       }
 
-      if ((frame + 1) % 60 === 0 || frame === TOTAL_FRAMES - 1) {
+      if ((frame + 1) % FPS === 0 || frame === TOTAL_FRAMES - 1) {
         console.log(`Progreso: ${frame + 1}/${TOTAL_FRAMES} cuadros`);
       }
     }
