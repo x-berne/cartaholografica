@@ -143,7 +143,7 @@
       background-blend-mode: difference;
       mix-blend-mode: plus-lighter;
       filter: brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise);
-      opacity: 0.15;
+      opacity: 0.1;
     }
 
     .glare {
@@ -295,7 +295,7 @@
     holo.style.setProperty("--holo-angle", `${holoAngle}deg`);
     holo.style.backgroundPosition = `50% 50%, ${100 - percentageX}% ${100 - percentageY}%`;
     holo.style.filter = `brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise) hue-rotate(${angle}deg)`;
-    holo.style.opacity = 0.15 + radialOpacity * 0.2;
+    holo.style.opacity = 0.10 + radialOpacity * 0.15;
 
     glare.style.setProperty("--glare-x", `${percentageX}%`);
     glare.style.setProperty("--glare-y", `${percentageY}%`);
