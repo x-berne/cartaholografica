@@ -5,7 +5,7 @@ const os = require("os");
 const { pathToFileURL } = require("url");
 
 const FPS = 60;
-const DURATION_SECONDS = 6;
+const DURATION_SECONDS = 10;
 const TOTAL_FRAMES = FPS * DURATION_SECONDS;
 // 540x960 con deviceScaleFactor 2 genera un video final de 1080x1920 (9:16 Full HD)
 // manteniendo la proporción ideal de la carta (380px de ancho CSS) sin tocar index.html
@@ -13,17 +13,7 @@ const VIEWPORT = { width: 540, height: 960, scale: 2 };
 const OUTPUT_FILE = path.join(__dirname, "demo.mp4");
 
 function findBrowserExecutable() {
-  const candidates = [
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    path.join(process.env.LOCALAPPDATA || "", "Google\\Chrome\\Application\\chrome.exe"),
-    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-  ];
-  for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) return candidate;
-  }
-  throw new Error("No se encontró Chrome ni Edge instalado.");
+  return "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe";
 }
 
 function findFfmpegExecutable() {
@@ -172,6 +162,12 @@ async function main() {
             const card = document.querySelector(".your-element");
             card.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
             card.vanillaTilt.updateElementPosition();
+            window.__baseTiltRect = {
+              left: card.vanillaTilt.left,
+              top: card.vanillaTilt.top,
+              width: card.vanillaTilt.width,
+              height: card.vanillaTilt.height,
+            };
             // Desactivar transiciones CSS asíncronas para que el render cuadro a cuadro sea exacto
             card.style.transition = "none";
             document.querySelector(".glare").style.transition = "none";
@@ -237,38 +233,88 @@ async function main() {
             const p = ${progress};
             const card = document.querySelector(".your-element");
             const vt = card.vanillaTilt;
-            vt.updateElementPosition();
+            const base = window.__baseTiltRect;
+            vt.left = base.left;
+            vt.top = base.top;
+            vt.width = base.width;
+            vt.height = base.height;
 
-            // Envolvente suave de entrada y salida al doble de duración (mitad de velocidad)
+            const clamp01 = (v) => Math.max(0, Math.min(1, v));
             const smoothstep = (a, b, x) => {
-              const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+              const t = clamp01((x - a) / (b - a));
               return t * t * (3 - 2 * t);
             };
-            const env = smoothstep(0.02, 0.24, p) * (1 - smoothstep(0.76, 0.98, p));
+            const smootherstep = (a, b, x) => {
+              const t = clamp01((x - a) / (b - a));
+              return t * t * t * (t * (t * 6 - 15) + 10);
+            };
+            const lerp = (a, b, t) => a + (b - a) * t;
 
-            // Trayectoria orbital a la mitad de velocidad (1 vuelta en 6s en vez de 2 vueltas en 6s)
-            const theta = p * Math.PI * 2;
-            const radiusX = 0.42 * env;
-            const radiusY = 0.42 * env;
+            // 1. Entrada general en disolución (opacity: 0.0 -> 1.0)
+            const opacity = smoothstep(0.0, 0.09, p);
+            card.style.opacity = String(opacity);
 
-            const normX = 0.5 + Math.cos(theta) * radiusX;
-            const normY = 0.5 + Math.sin(theta) * radiusY;
+            // 2. Cámara virtual por escenas:
+            // - Escena 1 (0.00 -> 0.32): Zoom 500% en Arriba-Centro (focusY = -0.26)
+            // - Transición (0.30 -> 0.42): Paneo suave hacia Abajo-Centro (focusY = +0.26)
+            // - Escena 2 (0.42 -> 0.64): Zoom 500% en Abajo-Centro (focusY = +0.26)
+            // - Escena 3 (0.62 -> 1.00): Zoom Out a cuerpo entero (scale 1.05 -> 1.0, focusY = 0)
+            const pan1to2 = smootherstep(0.30, 0.42, p);
+            const zoomOut = smootherstep(0.62, 0.78, p);
+            const settleEnd = smootherstep(0.90, 0.99, p);
+
+            const focusX = 0;
+            const focusYZoomed = lerp(-0.26, 0.26, pan1to2);
+            const focusY = lerp(focusYZoomed, 0, zoomOut);
+
+            const activeScale = lerp(1.05, 1.0, settleEnd);
+            const zoom = lerp(5.0, activeScale, zoomOut);
+
+            const panX = -focusX * base.width * zoom;
+            const panY = -focusY * base.height * zoom;
+
+            // 3. Barridos diagonales de inclinación por escena (coordenadas normalizadas [0, 1])
+            // Escena 1: Barrido diagonal cruzando Arriba-Centro
+            const s1 = smootherstep(0.01, 0.33, p);
+            const x1 = lerp(0.14, 0.86, s1);
+            const y1 = lerp(0.10, 0.44, s1);
+
+            // Escena 2: Barrido diagonal inverso cruzando Abajo-Centro
+            const s2 = smootherstep(0.35, 0.65, p);
+            const x2 = lerp(0.86, 0.14, s2);
+            const y2 = lerp(0.56, 0.90, s2);
+
+            // Escena 3: Barrido diagonal limpio de cuerpo entero y regreso al centro
+            const s3 = smootherstep(0.66, 0.92, p);
+            const x3Sweep = lerp(0.10, 0.90, s3);
+            const y3Sweep = lerp(0.12, 0.88, s3);
+            const x3 = lerp(x3Sweep, 0.5, settleEnd);
+            const y3 = lerp(y3Sweep, 0.5, settleEnd);
+
+            const blend12 = smootherstep(0.31, 0.39, p);
+            const blend23 = smootherstep(0.62, 0.70, p);
+
+            const normX = lerp(lerp(x1, x2, blend12), x3, blend23);
+            const normY = lerp(lerp(y1, y2, blend12), y3, blend23);
 
             vt.event = {
-              clientX: vt.left + normX * vt.width,
-              clientY: vt.top + normY * vt.height,
+              clientX: base.left + normX * base.width,
+              clientY: base.top + normY * base.height,
             };
             vt.update();
 
-            // Escala idéntica a activateCard/deactivateCard (1 -> 1.05 -> 1)
-            const scale = 1 + 0.05 * env;
-            card.style.scale = String(scale);
+            card.style.scale = String(zoom);
+            card.style.translate = \`\${panX.toFixed(2)}px \${panY.toFixed(2)}px\`;
 
-            // Al volver al reposo en los extremos, suavizar glare y sombra como en deactivateCard()
-            if (env < 1) {
+            // Al asentarse al final, suavizar glare y sombra hacia el reposo
+            if (settleEnd > 0) {
+              const envEnd = 1 - settleEnd;
               const glare = document.querySelector(".glare");
-              glare.style.opacity = String(parseFloat(glare.style.opacity || 0) * env);
-              card.style.setProperty("--shadow-alpha", String(parseFloat(card.style.getPropertyValue("--shadow-alpha") || 0) * env));
+              glare.style.opacity = String(parseFloat(glare.style.opacity || 0) * envEnd);
+              card.style.setProperty(
+                "--shadow-alpha",
+                String(parseFloat(card.style.getPropertyValue("--shadow-alpha") || 0) * envEnd)
+              );
             }
           })()`,
         },
