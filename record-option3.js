@@ -249,49 +249,61 @@ async function main() {
             const lerp = (a, b, t) => a + (b - a) * t;
 
             // 1. Entrada y salida (Fade)
-            const fadeIn = smoothstep(0.0, 0.05, p);
-            const fadeOut = smoothstep(0.92, 0.99, p);
+            const fadeIn = smoothstep(0.0, 0.04, p);
+            const fadeOut = smoothstep(0.96, 0.995, p);
             const opacity = fadeIn * (1 - fadeOut);
             card.style.opacity = String(opacity);
 
             // 2. Rack Focus cinemático:
             // Arranca fuera de foco (16px), clava el foco a 0px en p ~ 0.20
-            // Permanece perfectamente nítido (0px) durante el zoom out
-            // y al final sale con desenfoque suave (8px)
-            const rackIn = (1 - smootherstep(0.04, 0.22, p)) * 16;
-            const rackOut = smootherstep(0.88, 0.99, p) * 8;
+            // Permanece perfectamente nítido (0px) durante el zoom out y remate
+            // y al final sale con desenfoque suave (6px)
+            const rackIn = (1 - smootherstep(0.03, 0.20, p)) * 16;
+            const rackOut = smootherstep(0.95, 0.995, p) * 6;
             const lensBlur = rackIn + rackOut;
             card.style.filter = lensBlur > 0.1 ? \`blur(\${lensBlur.toFixed(2)}px)\` : "none";
 
             // 3. Movimiento de zoom:
-            // - Push-in inicial de 1.05 a 1.90 (0.0 -> 0.22)
-            // - Zoom out elegante de regreso de 1.90 a 1.00 (0.22 -> 0.85)
-            const pushInProg = smootherstep(0.0, 0.22, p);
-            const zoomOutProg = smootherstep(0.22, 0.85, p);
+            // - Push-in inicial de 1.05 a 1.90 (0.0 -> 0.20)
+            // - Zoom out elegante de regreso de 1.90 a 1.00 (0.20 -> 0.72)
+            const pushInProg = smootherstep(0.0, 0.20, p);
+            const zoomOutProg = smootherstep(0.20, 0.72, p);
 
             let zoom = 1.0;
-            if (p < 0.22) {
+            if (p < 0.20) {
               zoom = lerp(1.05, 1.90, pushInProg);
             } else {
               zoom = lerp(1.90, 1.00, zoomOutProg);
             }
 
             // Paneo sutil para acompañar el acercamiento y regreso
-            const focusProg = smootherstep(0.10, 0.85, p);
+            const focusProg = smootherstep(0.10, 0.72, p);
             const focusX = lerp(-0.08, 0.0, focusProg);
             const focusY = lerp(0.12, 0.0, focusProg);
             const panX = -focusX * base.width * zoom;
             const panY = -focusY * base.height * zoom;
 
             // 4. Inclinación 3D y barrido de brillo
-            const tiltProg = smootherstep(0.05, 0.85, p);
-            const settleProg = smootherstep(0.85, 0.98, p);
+            // Barrido principal durante el zoom y zoom out
+            const tiltProg = smootherstep(0.05, 0.68, p);
+            // Regreso al centro neutro tras completar el zoom out
+            const settleProg = smootherstep(0.68, 0.78, p);
 
             const sweepX = lerp(0.15, 0.85, tiltProg);
             const sweepY = lerp(0.80, 0.20, tiltProg);
 
-            const normX = lerp(sweepX, 0.5, settleProg);
-            const normY = lerp(sweepY, 0.5, settleProg);
+            let normX = lerp(sweepX, 0.5, settleProg);
+            let normY = lerp(sweepY, 0.5, settleProg);
+
+            // 5. Remate sutil post-neutro (0.80 -> 0.94)
+            // Una vez que regresó a neutro y reposó un instante,
+            // realizamos un último remate sutil con un movimiento que reaviva el holo y el glare
+            if (p >= 0.80 && p <= 0.94) {
+              const accentProg = (p - 0.80) / (0.94 - 0.80);
+              const accentCurve = Math.sin(accentProg * Math.PI);
+              normX += accentCurve * 0.28;
+              normY -= accentCurve * 0.22;
+            }
 
             vt.event = {
               clientX: base.left + normX * base.width,
@@ -302,9 +314,9 @@ async function main() {
             card.style.scale = String(zoom);
             card.style.translate = \`\${panX.toFixed(2)}px \${panY.toFixed(2)}px\`;
 
-            // Asentamiento final
-            if (settleProg > 0) {
-              const envEnd = 1 - settleProg;
+            // Asentamiento final únicamente en el fade out de cierre
+            if (p > 0.96) {
+              const envEnd = 1 - smoothstep(0.96, 0.995, p);
               const glare = document.querySelector(".glare");
               glare.style.opacity = String(parseFloat(glare.style.opacity || 0) * envEnd);
               card.style.setProperty(

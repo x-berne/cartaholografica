@@ -1,0 +1,9 @@
+# Dependencias y entornos
+node_modules/
+package-lock.json
+
+# Archivos del sistema y logs
+.DS_Store
+Thumbs.db
+*.log
+

@@ -10,6 +10,7 @@
   <style>
     :root {
       --hex-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='56' viewBox='0 0 32 56'%3E%3Cpath d='M16 18.66L16 0L32 9.33L32 28ZM0 46.66L0 28L16 37.33L16 56Z' fill='rgba(255,255,255,0.35)'/%3E%3Cpath d='M16 18.66L0 28L0 9.33L16 0ZM32 46.66L16 56L16 37.33L32 28Z' fill='rgba(255,255,255,0.25)'/%3E%3Cpath d='M16 18.66L32 28L16 37.33L0 28ZM0 46.66L16 56L0 56ZM0 0L16 0L0 9.33ZM32 46.66L32 56L16 56ZM32 0L32 9.33L16 0Z' fill='rgba(255,255,255,0.15)'/%3E%3Cpath d='M16 0L32 9.33L32 28L16 37.33L0 28L0 9.33ZM16 37.33L16 56' fill='none' stroke='rgba(255,255,255,0.35)' stroke-width='1.5'/%3E%3C/svg%3E");
+      --noise-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
     }
 
     body {
@@ -39,6 +40,8 @@
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
       touch-action: none;
+      will-change: transform;
+      transform: translateZ(0);
     }
 
     .your-element::after {
@@ -157,6 +160,7 @@
       pointer-events: none;
       z-index: 3;
       background-image:
+        var(--noise-pattern),
         var(--hex-pattern),
         linear-gradient(
           var(--holo-angle, 115deg),
@@ -165,10 +169,10 @@
           #eb8bff 58%,
           transparent 85%
         );
-      background-size: 32px 56px, 110% 110%;
-      background-blend-mode: difference;
+      background-size: 120px 120px, 32px 56px, 110% 110%;
+      background-blend-mode: overlay, difference, normal;
       mix-blend-mode: plus-lighter;
-      filter: brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise);
+      filter: brightness(1.2) contrast(1.2) blur(1.5px);
       opacity: 0.05;
     }
 
@@ -188,17 +192,15 @@
       opacity: 0;
       transition: opacity 0.3s ease;
     }
+
+    .border-holo,
+    .holo,
+    .glare {
+      will-change: opacity;
+    }
   </style>
 </head>
 <body>
-<svg width="0" height="0" style="position: absolute; pointer-events: none;">
-  <filter id="holo-noise" x="0%" y="0%" width="100%" height="100%">
-    <feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="3" stitchTiles="stitch" result="noise" />
-    <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.75 0" in="noise" result="softNoise" />
-    <feBlend mode="overlay" in="SourceGraphic" in2="softNoise" />
-  </filter>
-</svg>
-
 <div class="your-element" data-tilt data-tilt-reset="false" data-tilt-gyroscope="true">
   <div class="border-holo"></div>
   <div class="card-image">
@@ -222,6 +224,7 @@
   const glare = document.querySelector(".glare");
   let isHovering = false;
   let isTouchInteraction = false;
+  let tiltRafId = null;
 
   const activateCard = () => {
     isHovering = true;
@@ -234,6 +237,10 @@
 
   const deactivateCard = () => {
     isHovering = false;
+    if (tiltRafId) {
+      cancelAnimationFrame(tiltRafId);
+      tiltRafId = null;
+    }
     glare.style.opacity = 0;
     card.style.transition = "box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1)";
     card.style.setProperty("--shadow-x", "0px");
@@ -292,44 +299,48 @@
   card.addEventListener("tiltChange", (event) => {
     if (!isHovering) return;
     const { percentageX, percentageY, angle } = event.detail;
-    const dx = (percentageX - 50) / 50;
-    const dy = (percentageY - 50) / 50;
-    const radialOpacity = Math.min(1, Math.hypot(dx, dy));
-    const holoAngle = 115 + dx * 180;
-    const borderOpacity = Math.max(0, (radialOpacity - 0.15) / 0.85) * 0.5;
 
-    const shadowX = -dx * 28;
-    const shadowY = -dy * 28 + 14;
-    const shadowBlur = 25 + radialOpacity * 20;
-    const shadowAlpha = 0.22 + radialOpacity * 0.18;
+    if (tiltRafId) cancelAnimationFrame(tiltRafId);
+    tiltRafId = requestAnimationFrame(() => {
+      const dx = (percentageX - 50) / 50;
+      const dy = (percentageY - 50) / 50;
+      const radialOpacity = Math.min(1, Math.hypot(dx, dy));
+      const holoAngle = 115 + dx * 180;
+      const borderOpacity = Math.max(0, (radialOpacity - 0.15) / 0.85) * 0.5;
 
-    card.style.setProperty("--shadow-x", `${shadowX}px`);
-    card.style.setProperty("--shadow-y", `${shadowY}px`);
-    card.style.setProperty("--shadow-blur", `${shadowBlur}px`);
-    card.style.setProperty("--shadow-alpha", shadowAlpha);
+      const shadowX = -dx * 28;
+      const shadowY = -dy * 28 + 14;
+      const shadowBlur = 25 + radialOpacity * 20;
+      const shadowAlpha = 0.22 + radialOpacity * 0.18;
 
-    borderHolo.style.setProperty("--holo-angle", `${holoAngle}deg`);
-    borderHolo.style.backgroundPosition = `${percentageX}% ${percentageY}%`;
-    borderHolo.style.filter = `blur(1.5px) hue-rotate(${angle}deg)`;
-    borderHolo.style.opacity = borderOpacity;
+      card.style.setProperty("--shadow-x", `${shadowX}px`);
+      card.style.setProperty("--shadow-y", `${shadowY}px`);
+      card.style.setProperty("--shadow-blur", `${shadowBlur}px`);
+      card.style.setProperty("--shadow-alpha", shadowAlpha);
 
-    if (barHolo) {
-      barHolo.style.backgroundPosition = `${100 - percentageX}% ${100 - percentageY}%`;
-      barHolo.style.filter = `blur(6px) hue-rotate(${-angle}deg)`;
-      barHolo.style.opacity = borderOpacity;
-    }
+      borderHolo.style.setProperty("--holo-angle", `${holoAngle}deg`);
+      borderHolo.style.backgroundPosition = `${percentageX}% ${percentageY}%`;
+      borderHolo.style.filter = `blur(1.5px) hue-rotate(${angle}deg)`;
+      borderHolo.style.opacity = borderOpacity;
 
-    holo.style.setProperty("--holo-angle", `${holoAngle}deg`);
-    holo.style.backgroundPosition = `50% 50%, ${100 - percentageX}% ${100 - percentageY}%`;
-    holo.style.filter = `brightness(1.2) contrast(1.2) blur(1.5px) url(#holo-noise) hue-rotate(${angle}deg)`;
-    holo.style.opacity = 0.05 + radialOpacity * 0.10;
+      if (barHolo) {
+        barHolo.style.backgroundPosition = `${100 - percentageX}% ${100 - percentageY}%`;
+        barHolo.style.filter = `blur(6px) hue-rotate(${-angle}deg)`;
+        barHolo.style.opacity = borderOpacity;
+      }
 
-    glare.style.setProperty("--glare-x", `${percentageX}%`);
-    glare.style.setProperty("--glare-y", `${percentageY}%`);
-    glare.style.opacity = 0.15 + radialOpacity * 0.65;
+      holo.style.setProperty("--holo-angle", `${holoAngle}deg`);
+      holo.style.backgroundPosition = `0 0, 50% 50%, ${100 - percentageX}% ${100 - percentageY}%`;
+      holo.style.filter = `brightness(1.2) contrast(1.2) blur(1.5px) hue-rotate(${angle}deg)`;
+      holo.style.opacity = 0.05 + radialOpacity * 0.10;
 
-    const edgeOpacity = Math.min(1, radialOpacity * 1.5);
-    card.style.setProperty("--edge-opacity", edgeOpacity);
+      glare.style.setProperty("--glare-x", `${percentageX}%`);
+      glare.style.setProperty("--glare-y", `${percentageY}%`);
+      glare.style.opacity = 0.15 + radialOpacity * 0.65;
+
+      const edgeOpacity = Math.min(1, radialOpacity * 1.5);
+      card.style.setProperty("--edge-opacity", edgeOpacity);
+    });
   });
 
   // Animación de bienvenida ("Wiggle" / Teaser)
